@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KNP · Digitaal Forensisch Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1117;
+    --surface2: #131920;
+    --surface3: #1a2330;
+    --border: #1e2d3d;
+    --border2: #243447;
+    --text: #c9d5e0;
+    --text-dim: #5a7a94;
+    --text-bright: #e8f4ff;
+    --accent: #0d7aff;
+    --accent-glow: rgba(13,122,255,0.15);
+    --green: #00d68f;
+    --green-dim: rgba(0,214,143,0.1);
+    --yellow: #ffb800;
+    --yellow-dim: rgba(255,184,0,0.1);
+    --red: #ff3d3d;
+    --red-dim: rgba(255,61,61,0.1);
+    --purple: #a855f7;
+    --purple-dim: rgba(168,85,247,0.1);
+    --cyan: #00c2ff;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--text-bright);
+  }
+
+  .logo-icon {
+    width: 28px;
+    height: 28px;
+    background: var(--accent);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    box-shadow: 0 0 12px rgba(13,122,255,0.4);
+  }
+
+  .topbar-divider {
+    width: 1px;
+    height: 24px;
+    background: var(--border);
+  }
+
+  .case-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+
+  .case-badge span {
+    color: var(--cyan);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .time-display {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+
+  .time-display span { color: var(--text); }
+
+  .user-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .user-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0d7aff, #00c2ff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 600;
+    color: white;
+  }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr 320px;
+    height: calc(100vh - 52px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    color: var(--text-dim);
+    transition: all 0.15s;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(13,122,255,0.2); }
+
+  .nav-icon { font-size: 14px; width: 18px; text-align: center; }
+
+  .nav-count {
+    margin-left: auto;
+    background: var(--surface3);
+    border-radius: 10px;
+    padding: 1px 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .nav-count.alert { background: var(--red-dim); color: var(--red); }
+
+  /* Stats mini */
+  .mini-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .mini-stat {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .mini-stat-value {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-bright);
+    line-height: 1;
+  }
+
+  .mini-stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  /* MAIN */
+  .main {
+    overflow-y: auto;
+    background: var(--bg);
+  }
+
+  .main-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+
+  .main-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text-bright);
+    margin-bottom: 4px;
+  }
+
+  .main-subtitle {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-family: var(--sans);
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover { border-color: var(--border2); color: var(--text-bright); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 0 12px rgba(13,122,255,0.3);
+  }
+
+  .btn-primary:hover { background: #1a87ff; box-shadow: 0 0 18px rgba(13,122,255,0.5); }
+
+  /* FILTER BAR */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 12px;
+    flex: 1;
+    max-width: 280px;
+  }
+
+  .search-box input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 100%;
+  }
+
+  .search-box input::placeholder { color: var(--text-dim); }
+
+  .filter-chip {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--mono);
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-dim);
+    transition: all 0.15s;
+    letter-spacing: 0.03em;
+  }
+
+  .filter-chip:hover { border-color: var(--border2); color: var(--text); }
+  .filter-chip.active { background: var(--accent-glow); border-color: rgba(13,122,255,0.4); color: var(--accent); }
+  .filter-chip.green { background: var(--green-dim); border-color: rgba(0,214,143,0.3); color: var(--green); }
+  .filter-chip.yellow { background: var(--yellow-dim); border-color: rgba(255,184,0,0.3); color: var(--yellow); }
+  .filter-chip.red { background: var(--red-dim); border-color: rgba(255,61,61,0.3); color: var(--red); }
+
+  /* DEVICE GRID */
+  .devices-grid {
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .device-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    animation: fadeIn 0.3s ease both;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .device-card:nth-child(2) { animation-delay: 0.05s; }
+  .device-card:nth-child(3) { animation-delay: 0.1s; }
+  .device-card:nth-child(4) { animation-delay: 0.15s; }
+  .device-card:nth-child(5) { animation-delay: 0.2s; }
+  .device-card:nth-child(6) { animation-delay: 0.25s; }
+
+  .device-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .device-card.status-completed::before { background: var(--green); }
+  .device-card.status-active::before { background: var(--accent); box-shadow: 0 0 8px rgba(13,122,255,0.6); }
+  .device-card.status-pending::before { background: var(--yellow); }
+  .device-card.status-locked::before { background: var(--red); }
+  .device-card.status-queued::before { background: var(--text-dim); }
+
+  .device-card:hover {
+    border-color: var(--border2);
+    background: var(--surface2);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  .device-card.selected {
+    border-color: var(--accent);
+    background: rgba(13,122,255,0.05);
+    box-shadow: 0 0 0 1px rgba(13,122,255,0.2), 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .device-icon-wrapper {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    position: relative;
+  }
+
+  .device-priority {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--red);
+    border: 2px solid var(--surface);
+    font-size: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+  }
+
+  .card-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+  }
+
+  .badge-completed { background: var(--green-dim); color: var(--green); }
+  .badge-active { background: var(--accent-glow); color: var(--accent); }
+  .badge-pending { background: var(--yellow-dim); color: var(--yellow); }
+  .badge-locked { background: var(--red-dim); color: var(--red); }
+  .badge-queued { background: var(--surface3); color: var(--text-dim); }
+
+  .badge-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .badge-dot.blink { animation: pulse 1.5s infinite; }
+
+  .device-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-bright);
+    margin-bottom: 2px;
+  }
+
+  .device-id {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+
+  /* Progress bar */
+  .progress-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .progress-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .progress-pct {
+    font-size: 11px;
+    font-family: var(--mono);
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 3px;
+    background: var(--surface3);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  .fill-green { background: var(--green); box-shadow: 0 0 6px rgba(0,214,143,0.5); }
+  .fill-blue { background: var(--accent); box-shadow: 0 0 6px rgba(13,122,255,0.5); animation: shimmer 2s infinite; }
+  .fill-yellow { background: var(--yellow); }
+  .fill-red { background: var(--red); }
+  .fill-dim { background: var(--border2); }
+
+  @keyframes shimmer {
+    0% { opacity: 1; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1; }
+  }
+
+  .card-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .meta-key {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .meta-val {
+    font-size: 11px;
+    color: var(--text);
+    font-family: var(--mono);
+  }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .panel-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-bright);
+  }
+
+  .panel-close {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-dim);
+    transition: all 0.15s;
+  }
+
+  .panel-close:hover { color: var(--text); border-color: var(--border2); }
+
+  /* Detail view */
+  .detail-hero {
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+  }
+
+  .detail-phone-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    margin: 0 auto 12px;
+  }
+
+  .detail-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-bright);
+    margin-bottom: 4px;
+  }
+
+  .detail-case {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  .detail-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  /* Timeline */
+  .timeline {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .timeline-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  .timeline-item {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+    position: relative;
+  }
+
+  .timeline-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 20px;
+    width: 1px;
+    bottom: -12px;
+    background: var(--border);
+  }
+
+  .timeline-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    z-index: 1;
+  }
+
+  .timeline-dot.done { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+  .timeline-dot.active { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); animation: pulse 1.5s infinite; }
+  .timeline-dot.pending { border-color: var(--border2); color: var(--text-dim); }
+
+  .timeline-content {}
+  .timeline-event { font-size: 12px; color: var(--text); line-height: 1.4; }
+  .timeline-time { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+
+  /* Findings */
+  .findings {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .findings-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+
+  .finding-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .finding-row:last-child { border-bottom: none; }
+
+  .finding-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .finding-icon { font-size: 13px; }
+
+  .finding-count {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-bright);
+  }
+
+  .finding-count.flagged { color: var(--red); }
+
+  /* Encryption */
+  .encryption-box {
+    padding: 16px;
+  }
+
+  .enc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+
+  .enc-label { color: var(--text-dim); font-family: var(--mono); font-size: 11px; }
+  .enc-value { color: var(--text); font-family: var(--mono); font-size: 11px; }
+
+  .enc-value.cracked { color: var(--green); }
+  .enc-value.failed { color: var(--red); }
+  .enc-value.working { color: var(--yellow); }
+
+  /* Activity log */
+  .activity-log {
+    padding: 16px;
+  }
+
+  .log-entry {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-family: var(--mono);
+  }
+
+  .log-time { color: var(--text-dim); flex-shrink: 0; width: 44px; }
+  .log-msg { color: var(--text); }
+  .log-msg .highlight { color: var(--cyan); }
+
+  /* MODALS / overlay */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    width: 480px;
+    max-width: 90vw;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    animation: modalIn 0.2s ease;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.96) translateY(-8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-title { font-size: 14px; font-weight: 500; color: var(--text-bright); }
+
+  .modal-body { padding: 20px; }
+
+  .form-group { margin-bottom: 14px; }
+
+  .form-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .form-input:focus { border-color: var(--accent); }
+
+  .form-select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+    appearance: none;
+  }
+
+  .modal-footer {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Chart area */
+  .chart-area {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 48px;
+  }
+
+  .chart-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: opacity 0.15s;
+    min-height: 4px;
+  }
+
+  .chart-bar:hover { opacity: 1; }
+  .chart-bar.today { opacity: 0.9; background: var(--cyan); }
+
+  .scrollbar-custom::-webkit-scrollbar { width: 4px; }
+  .scrollbar-custom::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-custom::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .main, .sidebar, .right-panel { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+
+  /* Empty state for right panel */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    color: var(--text-dim);
+  }
+
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.4; }
+  .empty-text { font-size: 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">
+      <div class="logo-icon">🔍</div>
+      KNP · FORENSICS
+    </div>
+    <div class="topbar-divider"></div>
+    <div class="case-badge">ZAAK <span>2026-NL-0847</span> · OPERATIE SILHOUETTE</div>
+  </div>
+  <div class="topbar-right">
+    <div class="status-indicator">
+      <div class="status-dot"></div>
+      SYSTEEM ONLINE
+    </div>
+    <div class="time-display" id="clock">--:--:--</div>
+    <div class="user-chip">
+      <div class="user-avatar">RK</div>
+      R. Koopman
+    </div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navigatie</div>
+      <div class="nav-item active">
+        <span class="nav-icon">📱</span> Apparaten
+        <span class="nav-count">12</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📁</span> Zaken
+        <span class="nav-count">4</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">🔐</span> Versleuteling
+        <span class="nav-count alert">3</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📊</span> Rapporten
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">🗃️</span> Bewijsarchief
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">👤</span> Verdachten
+        <span class="nav-count">7</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Overzicht</div>
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <div class="mini-stat-value" style="color: var(--cyan)">12</div>
+          <div class="mini-stat-label">Totaal</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-value" style="color: var(--accent)">3</div>
+          <div class="mini-stat-label">Actief</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-value" style="color: var(--green)">5</div>
+          <div class="mini-stat-label">Voltooid</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-value" style="color: var(--red)">2</div>
+          <div class="mini-stat-label">Geblokkeerd</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Activiteit vandaag</div>
+      <div class="chart-area" style="padding: 0; border: none;">
+        <div class="chart-bars" id="activityChart"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-top: 6px;">
+        <span style="font-family: var(--mono); font-size: 9px; color: var(--text-dim)">00:00</span>
+        <span style="font-family: var(--mono); font-size: 9px; color: var(--text-dim)">Nu</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Tools</div>
+      <div class="nav-item">
+        <span class="nav-icon">🔓</span> Cellebrite UFED
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">🧬</span> Oxygen Forensics
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">🕵️</span> MSAB XRY
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">💾</span> FTK Imager
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <div class="main-header">
+      <div>
+        <div class="main-title">In Beslag Genomen Apparaten</div>
+        <div class="main-subtitle">12 apparaten · Laatste update: <span id="lastUpdate">--:--</span></div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-ghost" onclick="exportReport()">⬇ Exporteer rapport</button>
+        <button class="btn btn-primary" onclick="showAddModal()">＋ Apparaat toevoegen</button>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="search-box">
+        <span style="color: var(--text-dim)">🔍</span>
+        <input type="text" placeholder="Zoek op ID, naam, zaak..." id="searchInput" oninput="filterDevices()">
+      </div>
+      <div class="filter-chip active" onclick="setFilter('all', this)">Alle (12)</div>
+      <div class="filter-chip" onclick="setFilter('active', this)">Actief (3)</div>
+      <div class="filter-chip" onclick="setFilter('pending', this)">Wacht (2)</div>
+      <div class="filter-chip green" onclick="setFilter('completed', this)">Voltooid (5)</div>
+      <div class="filter-chip red" onclick="setFilter('locked', this)">Geblokkeerd (2)</div>
+    </div>
+
+    <div class="devices-grid" id="devicesGrid">
+      <!-- Cards inserted by JS -->
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel" id="rightPanel">
+    <div class="panel-header">
+      <div class="panel-title" id="panelTitle">Apparaat Details</div>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">📱</div>
+      <div class="empty-text">Selecteer een apparaat<br>om details te bekijken</div>
+    </div>
+    <div id="deviceDetail" style="display:none;">
+      <!-- Detail inserted by JS -->
+    </div>
+  </div>
+
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Nieuw Apparaat Registreren</div>
+      <div class="panel-close" onclick="hideModal()">✕</div>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Apparaat ID / Bewijsnummer</label>
+        <input class="form-input" type="text" placeholder="BW-2026-0847-XXX" id="newDeviceId">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Merk & Model</label>
+        <input class="form-input" type="text" placeholder="bijv. Samsung Galaxy S24" id="newDeviceName">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Verdachte</label>
+        <input class="form-input" type="text" placeholder="Naam of alias" id="newSuspect">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Prioriteit</label>
+        <select class="form-select" id="newPriority">
+          <option value="normal">Normaal</option>
+          <option value="high">Hoog</option>
+          <option value="critical">Kritiek</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Toewijzen aan onderzoeker</label>
+        <select class="form-select" id="newAssignee">
+          <option>R. Koopman</option>
+          <option>M. van den Berg</option>
+          <option>T. Jansen</option>
+          <option>L. Visser</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="hideModal()">Annuleren</button>
+      <button class="btn btn-primary" onclick="addDevice()">Registreren</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- DATA ---
+  const devices = [
+    {
+      id: "BW-2026-0847-001",
+      name: "iPhone 15 Pro",
+      emoji: "📱",
+      status: "completed",
+      progress: 100,
+      suspect: "A. Jager (alias: 'Schaduw')",
+      assignee: "R. Koopman",
+      seized: "27-02-2026",
+      tool: "Cellebrite UFED",
+      os: "iOS 17.4",
+      encrypted: "Ontsleuteld",
+      encStatus: "cracked",
+      priority: false,
+      findings: { messages: 14823, photos: 3041, calls: 892, apps: 67, flagged: 234, deleted: 1109 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "27-02 · 09:14", done: true },
+        { event: "Registratie en codering bewijsmateriaal", time: "27-02 · 10:02", done: true },
+        { event: "Forensische kopie aangemaakt (UFED)", time: "27-02 · 11:45", done: true },
+        { event: "Analyse voltooid", time: "28-02 · 15:30", done: true },
+        { event: "Rapport gegenereerd", time: "28-02 · 16:10", done: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-002",
+      name: "Samsung Galaxy S23",
+      emoji: "📱",
+      status: "active",
+      progress: 64,
+      suspect: "B. Mulder",
+      assignee: "M. van den Berg",
+      seized: "01-03-2026",
+      tool: "MSAB XRY",
+      os: "Android 14",
+      encrypted: "In behandeling",
+      encStatus: "working",
+      priority: true,
+      findings: { messages: 9231, photos: 1822, calls: 451, apps: 42, flagged: 87, deleted: 320 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "01-03 · 07:55", done: true },
+        { event: "Forensische kopie aangemaakt", time: "01-03 · 09:30", done: true },
+        { event: "Extractie berichten & foto's", time: "01-03 · 11:00", done: true },
+        { event: "Analyse versleutelde bestanden", time: "03-03 · 08:00", active: true },
+        { event: "Rapportage", time: "Gepland", pending: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-003",
+      name: "Google Pixel 8",
+      emoji: "📱",
+      status: "active",
+      progress: 38,
+      suspect: "C. de Vries",
+      assignee: "T. Jansen",
+      seized: "02-03-2026",
+      tool: "Oxygen Forensics",
+      os: "Android 14",
+      encrypted: "Deels versleuteld",
+      encStatus: "working",
+      priority: false,
+      findings: { messages: 3100, photos: 890, calls: 201, apps: 38, flagged: 12, deleted: 88 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "02-03 · 14:20", done: true },
+        { event: "Forensische kopie aangemaakt", time: "02-03 · 15:45", done: true },
+        { event: "Extractie lopende", time: "03-03 · 09:00", active: true },
+        { event: "Analyse & rapportage", time: "Gepland", pending: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-004",
+      name: "iPhone 13",
+      emoji: "📱",
+      status: "locked",
+      progress: 5,
+      suspect: "D. Smit",
+      assignee: "L. Visser",
+      seized: "28-02-2026",
+      tool: "Cellebrite UFED",
+      os: "iOS 16.7.5",
+      encrypted: "Vergrendeld (PIN)",
+      encStatus: "failed",
+      priority: true,
+      findings: { messages: "—", photos: "—", calls: "—", apps: "—", flagged: 0, deleted: 0 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "28-02 · 11:00", done: true },
+        { event: "Ontgrendelpogingen mislukt (GrayKey)", time: "28-02 · 13:30", done: true },
+        { event: "Wacht op rechtbank machtiging", time: "03-03 · 08:00", active: true },
+        { event: "Extractie", time: "In behandeling", pending: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-005",
+      name: "OnePlus 12",
+      emoji: "📱",
+      status: "completed",
+      progress: 100,
+      suspect: "E. Bakker",
+      assignee: "R. Koopman",
+      seized: "25-02-2026",
+      tool: "FTK Imager",
+      os: "Android 14",
+      encrypted: "Ontsleuteld",
+      encStatus: "cracked",
+      priority: false,
+      findings: { messages: 6540, photos: 2210, calls: 330, apps: 55, flagged: 45, deleted: 760 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "25-02 · 10:00", done: true },
+        { event: "Forensische kopie aangemaakt", time: "25-02 · 11:30", done: true },
+        { event: "Analyse voltooid", time: "26-02 · 14:00", done: true },
+        { event: "Rapport gegenereerd", time: "26-02 · 15:20", done: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-006",
+      name: "Burner Phone (Nokia)",
+      emoji: "☎️",
+      status: "completed",
+      progress: 100,
+      suspect: "Onbekend",
+      assignee: "M. van den Berg",
+      seized: "26-02-2026",
+      tool: "Cellebrite UFED",
+      os: "Feature Phone",
+      encrypted: "Niet versleuteld",
+      encStatus: "cracked",
+      priority: false,
+      findings: { messages: 143, photos: 12, calls: 88, apps: 2, flagged: 88, deleted: 0 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "26-02 · 08:30", done: true },
+        { event: "Extractie SMS & beltegoed", time: "26-02 · 09:00", done: true },
+        { event: "Analyse voltooid", time: "26-02 · 10:45", done: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-007",
+      name: "Xiaomi Redmi Note 13",
+      emoji: "📱",
+      status: "pending",
+      progress: 0,
+      suspect: "F. Hendriks",
+      assignee: "T. Jansen",
+      seized: "03-03-2026",
+      tool: "—",
+      os: "Android 13",
+      encrypted: "Onbekend",
+      encStatus: "working",
+      priority: false,
+      findings: { messages: "—", photos: "—", calls: "—", apps: "—", flagged: 0, deleted: 0 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "03-03 · 07:10", done: true },
+        { event: "Registratie bewijsmateriaal", time: "03-03 · 08:00", active: true },
+        { event: "Forensische kopie aanmaken", time: "Gepland", pending: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-008",
+      name: "Samsung Galaxy A54",
+      emoji: "📱",
+      status: "pending",
+      progress: 0,
+      suspect: "G. Peters",
+      assignee: "L. Visser",
+      seized: "03-03-2026",
+      tool: "—",
+      os: "Android 13",
+      encrypted: "Onbekend",
+      encStatus: "working",
+      priority: false,
+      findings: { messages: "—", photos: "—", calls: "—", apps: "—", flagged: 0, deleted: 0 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "03-03 · 09:45", done: true },
+        { event: "Registratie lopende", time: "03-03 · 10:30", active: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-009",
+      name: "iPhone 14 Pro Max",
+      emoji: "📱",
+      status: "locked",
+      progress: 10,
+      suspect: "H. Wolff (alias: 'De Wolf')",
+      assignee: "R. Koopman",
+      seized: "01-03-2026",
+      tool: "Cellebrite Premium",
+      os: "iOS 17.2",
+      encrypted: "Vergrendeld (FaceID)",
+      encStatus: "failed",
+      priority: true,
+      findings: { messages: "—", photos: "—", calls: "—", apps: "—", flagged: 0, deleted: 0 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "01-03 · 16:00", done: true },
+        { event: "GrayKey extractiepoging mislukt", time: "02-03 · 09:00", done: true },
+        { event: "Cellebrite Premium actief", time: "03-03 · 07:00", active: true },
+        { event: "Extractie", time: "In behandeling", pending: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-010",
+      name: "Fairphone 5",
+      emoji: "📱",
+      status: "active",
+      progress: 82,
+      suspect: "I. Dijkstra",
+      assignee: "M. van den Berg",
+      seized: "28-02-2026",
+      tool: "Oxygen Forensics",
+      os: "Android 13",
+      encrypted: "Ontsleuteld",
+      encStatus: "cracked",
+      priority: false,
+      findings: { messages: 5823, photos: 1200, calls: 388, apps: 49, flagged: 19, deleted: 230 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "28-02 · 13:00", done: true },
+        { event: "Forensische kopie aangemaakt", time: "28-02 · 14:30", done: true },
+        { event: "Extractie & analyse 82%", time: "03-03 · 08:15", active: true },
+        { event: "Rapportage", time: "Gepland", pending: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-011",
+      name: "Motorola Edge 40",
+      emoji: "📱",
+      status: "completed",
+      progress: 100,
+      suspect: "J. van Dam",
+      assignee: "T. Jansen",
+      seized: "24-02-2026",
+      tool: "MSAB XRY",
+      os: "Android 13",
+      encrypted: "Ontsleuteld",
+      encStatus: "cracked",
+      priority: false,
+      findings: { messages: 4120, photos: 988, calls: 270, apps: 44, flagged: 33, deleted: 415 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "24-02 · 11:00", done: true },
+        { event: "Forensische kopie aangemaakt", time: "24-02 · 12:00", done: true },
+        { event: "Analyse voltooid", time: "25-02 · 13:00", done: true },
+        { event: "Rapport gegenereerd", time: "25-02 · 14:30", done: true },
+      ]
+    },
+    {
+      id: "BW-2026-0847-012",
+      name: "Huawei P50 Pro",
+      emoji: "📱",
+      status: "completed",
+      progress: 100,
+      suspect: "K. Martens",
+      assignee: "L. Visser",
+      seized: "23-02-2026",
+      tool: "Cellebrite UFED",
+      os: "HarmonyOS 3.1",
+      encrypted: "Ontsleuteld",
+      encStatus: "cracked",
+      priority: false,
+      findings: { messages: 7830, photos: 2540, calls: 610, apps: 58, flagged: 102, deleted: 900 },
+      timeline: [
+        { event: "Apparaat in beslag genomen", time: "23-02 · 10:00", done: true },
+        { event: "Forensische kopie aangemaakt", time: "23-02 · 11:30", done: true },
+        { event: "Analyse voltooid", time: "24-02 · 16:00", done: true },
+        { event: "Rapport gegenereerd", time: "24-02 · 17:00", done: true },
+      ]
+    },
+  ];
+
+  let currentFilter = 'all';
+  let selectedDevice = null;
+
+  const statusLabel = {
+    completed: 'Voltooid',
+    active: 'In Behandeling',
+    pending: 'In Wachtrij',
+    locked: 'Geblokkeerd',
+    queued: 'Gepland',
+  };
+
+  const statusBadge = {
+    completed: 'badge-completed',
+    active: 'badge-active',
+    pending: 'badge-queued',
+    locked: 'badge-locked',
+    queued: 'badge-queued',
+  };
+
+  const fillClass = {
+    completed: 'fill-green',
+    active: 'fill-blue',
+    pending: 'fill-dim',
+    locked: 'fill-red',
+    queued: 'fill-dim',
+  };
+
+  function renderCards(list) {
+    const grid = document.getElementById('devicesGrid');
+    grid.innerHTML = '';
+    list.forEach((d, i) => {
+      const card = document.createElement('div');
+      card.className = `device-card status-${d.status}${d.id === selectedDevice ? ' selected' : ''}`;
+      card.style.animationDelay = `${i * 0.05}s`;
+      card.onclick = () => selectDevice(d.id);
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="device-icon-wrapper">
+            ${d.emoji}
+            ${d.priority ? '<div class="device-priority">!</div>' : ''}
+          </div>
+          <div class="card-badge ${statusBadge[d.status]}">
+            <div class="badge-dot ${d.status === 'active' ? 'blink' : ''}"></div>
+            ${statusLabel[d.status]}
+          </div>
+        </div>
+        <div class="device-name">${d.name}</div>
+        <div class="device-id">${d.id}</div>
+        <div class="progress-row">
+          <span class="progress-label">VOORTGANG</span>
+          <span class="progress-pct">${d.progress}%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill ${fillClass[d.status]}" style="width: ${d.progress}%"></div>
+        </div>
+        <div class="card-meta">
+          <div class="meta-item">
+            <span class="meta-key">Verdachte</span>
+            <span class="meta-val">${d.suspect.length > 16 ? d.suspect.slice(0,16) + '…' : d.suspect}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Onderzoeker</span>
+            <span class="meta-val">${d.assignee}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">OS</span>
+            <span class="meta-val">${d.os}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">In Beslag</span>
+            <span class="meta-val">${d.seized}</span>
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function selectDevice(id) {
+    selectedDevice = id;
+    const d = devices.find(x => x.id === id);
+    document.getElementById('panelTitle').textContent = d.name;
+    document.getElementById('emptyState').style.display = 'none';
+    const detail = document.getElementById('deviceDetail');
+    detail.style.display = 'block';
+
+    // Timeline HTML
+    const tlHTML = d.timeline.map(t => {
+      const dotClass = t.done ? 'done' : t.active ? 'active' : 'pending';
+      const icon = t.done ? '✓' : t.active ? '●' : '○';
+      return `
+        <div class="timeline-item">
+          <div class="timeline-dot ${dotClass}">${icon}</div>
+          <div class="timeline-content">
+            <div class="timeline-event">${t.event}</div>
+            <div class="timeline-time">${t.time}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Findings HTML
+    const f = d.findings;
+    const findingsHTML = [
+      { icon: '💬', label: 'Berichten', val: f.messages },
+      { icon: '🖼️', label: 'Foto\'s', val: f.photos },
+      { icon: '📞', label: 'Gesprekken', val: f.calls },
+      { icon: '📲', label: 'Apps', val: f.apps },
+      { icon: '🚩', label: 'Gemarkeerd', val: f.flagged, flag: true },
+      { icon: '🗑️', label: 'Verwijderd (hersteld)', val: f.deleted },
+    ].map(item => `
+      <div class="finding-row">
+        <span class="finding-label"><span class="finding-icon">${item.icon}</span> ${item.label}</span>
+        <span class="finding-count ${item.flag && item.val > 0 ? 'flagged' : ''}">${item.val}</span>
+      </div>
+    `).join('');
+
+    detail.innerHTML = `
+      <div class="detail-hero">
+        <div class="detail-phone-icon">${d.emoji}</div>
+        <div class="detail-name">${d.name}</div>
+        <div class="detail-case">${d.id}</div>
+        <div class="detail-status-badge ${statusBadge[d.status]}">
+          <div class="badge-dot ${d.status === 'active' ? 'blink' : ''}"></div>
+          ${statusLabel[d.status]} · ${d.progress}%
+        </div>
+      </div>
+
+      <div class="timeline">
+        <div class="timeline-title">Bewerkingsgeschiedenis</div>
+        ${tlHTML}
+      </div>
+
+      <div class="findings">
+        <div class="findings-title">Geëxtraheerde Data</div>
+        ${findingsHTML}
+      </div>
+
+      <div class="encryption-box">
+        <div class="findings-title">Apparaat & Versleuteling</div>
+        <div class="enc-row"><span class="enc-label">OS</span><span class="enc-value">${d.os}</span></div>
+        <div class="enc-row"><span class="enc-label">Versleuteling</span><span class="enc-value ${d.encStatus}">${d.encrypted}</span></div>
+        <div class="enc-row"><span class="enc-label">Tool</span><span class="enc-value">${d.tool}</span></div>
+        <div class="enc-row"><span class="enc-label">Onderzoeker</span><span class="enc-value">${d.assignee}</span></div>
+        <div class="enc-row"><span class="enc-label">In beslag</span><span class="enc-value">${d.seized}</span></div>
+        <div class="enc-row"><span class="enc-label">Verdachte</span><span class="enc-value">${d.suspect}</span></div>
+      </div>
+    `;
+
+    // Re-render cards to update selection
+    applyFilter();
+  }
+
+  function setFilter(f, el) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    applyFilter();
+  }
+
+  function applyFilter() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    let list = devices;
+    if (currentFilter !== 'all') {
+      list = list.filter(d => d.status === currentFilter);
+    }
+    if (search) {
+      list = list.filter(d =>
+        d.name.toLowerCase().includes(search) ||
+        d.id.toLowerCase().includes(search) ||
+        d.suspect.toLowerCase().includes(search)
+      );
+    }
+    renderCards(list);
+  }
+
+  function filterDevices() { applyFilter(); }
+
+  // Modal
+  function showAddModal() {
+    document.getElementById('addModal').classList.add('show');
+  }
+
+  function hideModal() {
+    document.getElementById('addModal').classList.remove('show');
+  }
+
+  function addDevice() {
+    const id = document.getElementById('newDeviceId').value || `BW-2026-0847-0${devices.length + 1}`;
+    const name = document.getElementById('newDeviceName').value || 'Onbekend apparaat';
+    const suspect = document.getElementById('newSuspect').value || 'Onbekend';
+    const assignee = document.getElementById('newAssignee').value;
+    devices.unshift({
+      id, name, emoji: '📱', status: 'pending', progress: 0,
+      suspect, assignee, seized: new Date().toLocaleDateString('nl-NL'),
+      tool: '—', os: 'Onbekend', encrypted: 'Onbekend', encStatus: 'working',
+      priority: false,
+      findings: { messages: '—', photos: '—', calls: '—', apps: '—', flagged: 0, deleted: 0 },
+      timeline: [{ event: 'Apparaat geregistreerd', time: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }), done: true }]
+    });
+    hideModal();
+    applyFilter();
+  }
+
+  // Export
+  function exportReport() {
+    alert('Rapport exporteren naar PDF...\n(In productie zou dit een forensisch rapport genereren)');
+  }
+
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('nl-NL');
+    document.getElementById('lastUpdate').textContent = now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Activity chart
+  function buildChart() {
+    const chart = document.getElementById('activityChart');
+    const heights = [8, 12, 6, 15, 10, 8, 20, 35, 42, 38, 45, 30, 25, 38, 42, 48, 40, 35, 28, 22, 18, 15, 12, 8];
+    const now = new Date().getHours();
+    heights.forEach((h, i) => {
+      const bar = document.createElement('div');
+      bar.className = 'chart-bar' + (i === now ? ' today' : '');
+      bar.style.height = h + 'px';
+      bar.title = `${String(i).padStart(2,'0')}:00 — ${h} acties`;
+      chart.appendChild(bar);
+    });
+  }
+
+  // Init
+  document.addEventListener('DOMContentLoaded', () => {
+    buildChart();
+    updateClock();
+    setInterval(updateClock, 1000);
+    applyFilter();
+  });
+</script>
+</body>
+</html>
